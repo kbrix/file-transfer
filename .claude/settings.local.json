@@ -1,0 +1,16 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(dotnet build)",
+      "Bash(dotnet build:*)",
+      "Bash(dotnet run:*)",
+      "Bash(move FileTransfer.Tests.fsproj FileTransfer.Tests )",
+      "Bash(move:*)",
+      "Bash(move UserInteractionTests.fs FileTransfer.Tests )",
+      "Bash(powershell:*)",
+      "Bash(dotnet test:*)"
+    ],
+    "deny": [],
+    "ask": []
+  }
+}
