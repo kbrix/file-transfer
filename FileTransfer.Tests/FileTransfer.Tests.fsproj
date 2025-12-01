@@ -21,7 +21,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\FileTransfer.fsproj" />
+    <ProjectReference Include="..\FileTransfer\FileTransfer.fsproj" />
   </ItemGroup>
 
 </Project>

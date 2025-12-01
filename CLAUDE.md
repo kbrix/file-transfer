@@ -54,21 +54,31 @@ Options:
 
 ## Testing and Building
 - Build solution: `dotnet build FileTransfer.sln`
-- Build main project only: `dotnet build FileTransfer.fsproj`
-- Run application: `dotnet run --project FileTransfer.fsproj -- [options]`
-- Run tests: `dotnet test FileTransfer.Tests/` (when test framework issues are resolved)
+- Build main project only: `dotnet build FileTransfer/FileTransfer.fsproj`
+- Run application: `dotnet run --project FileTransfer/FileTransfer.fsproj -- [options]`
+- Run tests: `dotnet test FileTransfer.Tests/`
 
 ## Project Structure
 ```
 /
 ├── FileTransfer.sln                 # Solution file
-├── FileTransfer.fsproj              # Main application project
-├── Program.fs                       # Application entry point
-├── Dependencies.fs                  # Reader monad + DI abstractions
-├── [other main source files...]     
+├── FileTransfer/                    # Main application directory
+│   ├── FileTransfer.fsproj          # Main application project
+│   ├── Program.fs                   # Application entry point
+│   ├── Dependencies.fs              # Reader monad + DI abstractions
+│   ├── Options.fs                   # Command line options
+│   ├── FileTransfer.fs              # Core transfer logic
+│   ├── Checksum.fs                  # Checksum verification
+│   ├── RetryLogic.fs                # Retry mechanisms
+│   ├── UserInteraction.fs           # User prompts
+│   └── ProgressReporter.fs          # Progress display
 ├── FileTransfer.Tests/              # Test project directory
 │   ├── FileTransfer.Tests.fsproj    # Test project file
 │   ├── TestHelpers.fs               # Test utilities and mocks
-│   └── [test files...]              # Unit tests
+│   ├── ChecksumTests.fs             # Checksum unit tests
+│   ├── RetryLogicTests.fs           # Retry logic unit tests
+│   ├── UserInteractionTests.fs      # User interaction unit tests
+│   └── FileTransferTests.fs         # File transfer unit tests
+├── CLAUDE.md                        # AI documentation
 └── .gitignore                       # Git ignore file
 ```
