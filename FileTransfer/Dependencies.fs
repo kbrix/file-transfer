@@ -31,6 +31,7 @@ type IFileSystem =
     abstract member FileExists: string -> bool
     abstract member DirectoryExists: string -> bool
     abstract member ReadAllBytes: string -> byte[]
+    abstract member OpenFileStream: string -> Stream
     abstract member CopyFile: string * string * bool -> unit
     abstract member CreateDirectory: string -> unit
     abstract member GetFiles: string * SearchOption -> string[]
@@ -48,6 +49,7 @@ type IConsole =
 // Crypto abstraction for testability
 type ICrypto =
     abstract member ComputeHash: ChecksumAlgorithm * byte[] -> string
+    abstract member ComputeHashStream: ChecksumAlgorithm * Stream -> string
 
 // Time abstraction for testability
 type ITime =
@@ -68,6 +70,7 @@ type FileSystemImpl() =
         member _.FileExists(path) = File.Exists(path)
         member _.DirectoryExists(path) = Directory.Exists(path)
         member _.ReadAllBytes(path) = File.ReadAllBytes(path)
+        member _.OpenFileStream(path) = File.OpenRead(path) :> Stream
         member _.CopyFile(source, dest, overwrite) = File.Copy(source, dest, overwrite)
         member _.CreateDirectory(path) = Directory.CreateDirectory(path) |> ignore
         member _.GetFiles(path, searchOption) = Directory.GetFiles(path, "*", searchOption)
@@ -85,15 +88,43 @@ type ConsoleImpl() =
 type CryptoImpl() =
     interface ICrypto with
         member _.ComputeHash(algorithm, data) =
-            use hashAlgorithm = 
+            use hashAlgorithm =
                 match algorithm with
                 | ChecksumAlgorithm.MD5 -> System.Security.Cryptography.MD5.Create() :> System.Security.Cryptography.HashAlgorithm
                 | ChecksumAlgorithm.SHA1 -> System.Security.Cryptography.SHA1.Create() :> System.Security.Cryptography.HashAlgorithm
                 | ChecksumAlgorithm.SHA256 -> System.Security.Cryptography.SHA256.Create() :> System.Security.Cryptography.HashAlgorithm
                 | ChecksumAlgorithm.SHA512 -> System.Security.Cryptography.SHA512.Create() :> System.Security.Cryptography.HashAlgorithm
                 | _ -> failwith "Unsupported checksum algorithm"
-            
+
             hashAlgorithm.ComputeHash(data: byte[])
+            |> Array.map (fun b -> $"{b:x2}")
+            |> String.concat ""
+
+        member _.ComputeHashStream(algorithm, stream) =
+            use hashAlgorithm =
+                match algorithm with
+                | ChecksumAlgorithm.MD5 -> System.Security.Cryptography.MD5.Create() :> System.Security.Cryptography.HashAlgorithm
+                | ChecksumAlgorithm.SHA1 -> System.Security.Cryptography.SHA1.Create() :> System.Security.Cryptography.HashAlgorithm
+                | ChecksumAlgorithm.SHA256 -> System.Security.Cryptography.SHA256.Create() :> System.Security.Cryptography.HashAlgorithm
+                | ChecksumAlgorithm.SHA512 -> System.Security.Cryptography.SHA512.Create() :> System.Security.Cryptography.HashAlgorithm
+                | _ -> failwith "Unsupported checksum algorithm"
+
+            let bufferSize = 65536 // 64KB buffer
+            let buffer = Array.zeroCreate<byte> bufferSize
+
+            let rec readChunks () =
+                let bytesRead = stream.Read(buffer, 0, bufferSize)
+                if bytesRead > 0 then
+                    // Use TransformBlock for current chunk
+                    hashAlgorithm.TransformBlock(buffer, 0, bytesRead, buffer, 0) |> ignore
+                    // Continue reading
+                    readChunks()
+
+            readChunks()
+            // Finalize the hash computation
+            hashAlgorithm.TransformFinalBlock(buffer, 0, 0) |> ignore
+
+            hashAlgorithm.Hash
             |> Array.map (fun b -> $"{b:x2}")
             |> String.concat ""
 

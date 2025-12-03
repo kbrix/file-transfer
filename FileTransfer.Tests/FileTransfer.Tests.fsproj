@@ -11,6 +11,7 @@
     <Compile Include="ChecksumTests.fs" />
     <Compile Include="RetryLogicTests.fs" />
     <Compile Include="UserInteractionTests.fs" />
+    <Compile Include="ProgressReporterTests.fs" />
     <Compile Include="FileTransferTests.fs" />
   </ItemGroup>
 

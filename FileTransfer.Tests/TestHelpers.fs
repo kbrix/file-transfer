@@ -2,6 +2,7 @@ module TestHelpers
 
 open System
 open System.Collections.Generic
+open System.IO
 open Dependencies
 open Options
 
@@ -9,26 +10,41 @@ open Options
 type MockFileSystem(files: Dictionary<string, byte[]>, directories: HashSet<string>) =
     let mutable files = files
     let mutable directories = directories
-    
+
+    // Normalize path separators for cross-platform compatibility
+    let normalizePath (path: string) =
+        if String.IsNullOrEmpty(path) then path
+        else path.Replace('\\', '/').Replace("//", "/")
+
     interface IFileSystem with
-        member _.FileExists(path) = files.ContainsKey(path)
-        member _.DirectoryExists(path) = directories.Contains(path)
-        member _.ReadAllBytes(path) = 
-            if files.ContainsKey(path) then files.[path]
+        member _.FileExists(path) = files.ContainsKey(normalizePath path)
+        member _.DirectoryExists(path) = directories.Contains(normalizePath path)
+        member _.ReadAllBytes(path) =
+            let normalized = normalizePath path
+            if files.ContainsKey(normalized) then files.[normalized]
             else failwith $"File not found: {path}"
-        member _.CopyFile(source, dest, overwrite) = 
-            if files.ContainsKey(source) then
-                if not overwrite && files.ContainsKey(dest) then
+        member _.OpenFileStream(path) =
+            let normalized = normalizePath path
+            if files.ContainsKey(normalized) then
+                new MemoryStream(files.[normalized]) :> Stream
+            else
+                failwith $"File not found: {path}"
+        member _.CopyFile(source, dest, overwrite) =
+            let normalizedSource = normalizePath source
+            let normalizedDest = normalizePath dest
+            if files.ContainsKey(normalizedSource) then
+                if not overwrite && files.ContainsKey(normalizedDest) then
                     failwith "File already exists"
-                files.[dest] <- files.[source]
-        member _.CreateDirectory(path) = directories.Add(path) |> ignore
-        member _.GetFiles(path, searchOption) = 
-            files.Keys 
-            |> Seq.filter (fun f -> f.StartsWith(path))
+                files.[normalizedDest] <- files.[normalizedSource]
+        member _.CreateDirectory(path) = directories.Add(normalizePath path) |> ignore
+        member _.GetFiles(path, searchOption) =
+            let normalized = normalizePath path
+            files.Keys
+            |> Seq.filter (fun f -> f.StartsWith(normalized))
             |> Seq.toArray
-        member _.GetFileName(path) = System.IO.Path.GetFileName(path)
-        member _.Combine(path1, path2) = System.IO.Path.Combine(path1, path2)
-        member _.GetDirectoryName(path) = System.IO.Path.GetDirectoryName(path)
+        member _.GetFileName(path) = Path.GetFileName(path)
+        member _.Combine(path1, path2) = normalizePath (Path.Combine(path1, path2))
+        member _.GetDirectoryName(path) = Path.GetDirectoryName(path)
 
 type MockConsole() =
     let mutable inputs = Queue<string>()
@@ -55,15 +71,34 @@ type MockCrypto() =
     interface ICrypto with
         member _.ComputeHash(algorithm, data) =
             // Simple mock hash based on data length and algorithm
-            let algorithmSuffix = 
+            let algorithmSuffix =
                 match algorithm with
                 | ChecksumAlgorithm.MD5 -> "md5"
                 | ChecksumAlgorithm.SHA1 -> "sha1"
                 | ChecksumAlgorithm.SHA256 -> "sha256"
                 | ChecksumAlgorithm.SHA512 -> "sha512"
                 | _ -> "unknown"
-            
+
             $"mock-hash-{data.Length}-{algorithmSuffix}"
+
+        member _.ComputeHashStream(algorithm, stream) =
+            // Read stream to get length for mock hash
+            let mutable totalBytes = 0L
+            let buffer = Array.zeroCreate<byte> 4096
+            let mutable bytesRead = stream.Read(buffer, 0, buffer.Length)
+            while bytesRead > 0 do
+                totalBytes <- totalBytes + int64 bytesRead
+                bytesRead <- stream.Read(buffer, 0, buffer.Length)
+
+            let algorithmSuffix =
+                match algorithm with
+                | ChecksumAlgorithm.MD5 -> "md5"
+                | ChecksumAlgorithm.SHA1 -> "sha1"
+                | ChecksumAlgorithm.SHA256 -> "sha256"
+                | ChecksumAlgorithm.SHA512 -> "sha512"
+                | _ -> "unknown"
+
+            $"mock-hash-{totalBytes}-{algorithmSuffix}"
 
 type MockTime() =
     let mutable currentTime = DateTime(2023, 1, 1)
@@ -78,8 +113,21 @@ type MockTime() =
         member _.Sleep(ms) = sleepCalls.Add(ms)
 
 // Helper functions for creating test dependencies
-let createMockFileSystem files directories = 
-    MockFileSystem(files, directories)
+let createMockFileSystem (files: Dictionary<string, byte[]>) (directories: HashSet<string>) =
+    // Normalize all paths in the input collections
+    let normalizePath (path: string) =
+        if String.IsNullOrEmpty(path) then path
+        else path.Replace('\\', '/').Replace("//", "/")
+
+    let normalizedFiles = Dictionary<string, byte[]>()
+    for kvp in files do
+        normalizedFiles.[normalizePath kvp.Key] <- kvp.Value
+
+    let normalizedDirs = HashSet<string>()
+    for dir in directories do
+        normalizedDirs.Add(normalizePath dir) |> ignore
+
+    MockFileSystem(normalizedFiles, normalizedDirs)
 
 let createTestDependencies (fileSystem: IFileSystem) (console: IConsole) (crypto: ICrypto) (time: ITime) = {
     FileSystem = fileSystem

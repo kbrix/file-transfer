@@ -174,23 +174,23 @@ let transferFiles options = Reader (fun deps ->
         
         for sourceFile in allFiles do
             let destinationDir = Reader.run (getDestinationPath options.Source sourceFile options.Destination) deps
-            
-            currentProgress <- updateProgress currentProgress (FileStarted (deps.FileSystem.GetFileName(sourceFile)))
-            
+
+            currentProgress <- updateProgress deps.Console currentProgress (FileStarted (deps.FileSystem.GetFileName(sourceFile)))
+
             let result, newRememberedChoice = Reader.run (transferSingleFile options retryConfig sourceFile destinationDir rememberedChoice) deps
             rememberedChoice <- newRememberedChoice
             results.Add(result)
-            
+
             if result.Success then
                 if result.Skipped then
-                    currentProgress <- updateProgress currentProgress (FileSkipped (deps.FileSystem.GetFileName(sourceFile)))
+                    currentProgress <- updateProgress deps.Console currentProgress (FileSkipped (deps.FileSystem.GetFileName(sourceFile)))
                 else
-                    currentProgress <- updateProgress currentProgress (FileCompleted (deps.FileSystem.GetFileName(sourceFile)))
+                    currentProgress <- updateProgress deps.Console currentProgress (FileCompleted (deps.FileSystem.GetFileName(sourceFile)))
             else
                 let errorMsg = defaultArg result.Error "Unknown error"
-                currentProgress <- updateProgress currentProgress (FileFailed (deps.FileSystem.GetFileName(sourceFile), errorMsg))
-        
-        finishProgress currentProgress
+                currentProgress <- updateProgress deps.Console currentProgress (FileFailed (deps.FileSystem.GetFileName(sourceFile), errorMsg))
+
+        finishProgress deps.Console currentProgress
         
         let successful = results |> Seq.filter (fun r -> r.Success && not r.Skipped) |> Seq.length
         let failed = results |> Seq.filter (fun r -> not r.Success) |> Seq.length

@@ -15,9 +15,9 @@ let computeFileChecksum algorithm filePath = Reader (fun (deps: AppDependencies)
         if not (deps.FileSystem.FileExists(filePath)) then
             None
         else
-            let fileBytes = deps.FileSystem.ReadAllBytes(filePath)
-            let hash = deps.Crypto.ComputeHash((algorithm, fileBytes))
-            
+            use stream = deps.FileSystem.OpenFileStream(filePath)
+            let hash = deps.Crypto.ComputeHashStream((algorithm, stream))
+
             Some {
                 Algorithm = algorithm
                 Hash = hash
